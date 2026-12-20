@@ -27,7 +27,6 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: 64m
     depends_on: [docker-socket-proxy]
-    networks: [status]
 
   # Only GET /containers/... is allowed through; everything else (exec, start, stop,
   # images, volumes, POST of any kind) is refused by the proxy.
@@ -40,10 +39,3 @@ services:
       POST: 0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-    read_only: true
-    tmpfs: [/run]
-    networks: [status]
-
-networks:
-  status:
-    internal: false
