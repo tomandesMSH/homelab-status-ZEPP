@@ -2,6 +2,8 @@
 
 See your home server (Ubuntu / CasaOS) on your Zepp OS watch: CPU, RAM and disk bars, CPU temperature, uptime, and which Docker containers are running.
 
+Interactive preview and install guide: https://tomandes.eu/homelab-status-ZEPP/ (source in `docs/index.html`).
+
 ```
 server/   Tiny read-only status endpoint (Python, stdlib only), runs with Docker Compose or systemd
 zepp/     Zepp OS mini-app (Zeus CLI): Settings App + Side Service + Device App

@@ -2,6 +2,8 @@
 
 A Zepp OS mini-app (API_LEVEL 3.0, Zeus CLI) that shows the status of your home server on your watch. The data comes from the [status endpoint in `../server`](../server/README.md).
 
+Interactive preview: https://tomandes.eu/homelab-status-ZEPP/
+
 - **Overview:** host name, CPU temperature, uptime, and bars for CPU, RAM and each disk (up to 4). Bars turn amber at 75 % and red at 90 %. Temperature turns amber at 70 °C and red at 85 °C.
 - **Containers:** each container with a coloured dot and its state. Problems are listed first: stopped / unhealthy in red, starting / restarting in amber, then running ones in green. Paused and created containers are grey.
 - **Refresh** button on both screens, plus **auto-refresh every 60 s** while a screen is open.
