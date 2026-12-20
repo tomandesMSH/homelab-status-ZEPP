@@ -20,7 +20,7 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
 VERSION = "1.0.0"
 SCHEMA = 1
