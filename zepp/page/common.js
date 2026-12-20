@@ -170,7 +170,7 @@ export function statusLine(result, cachedAt) {
     case ERR.locked:
       return { text: 'Locked: too many wrong tokens\ntry again in 5 min', color: C.bad }
     case ERR.offline:
-      return { text: 'Server offline' + (since || '\n' + result.message), color: C.bad }
+      return { text: since ? 'Server offline' + since : result.message, color: C.bad }
     case ERR.notConfigured:
     case ERR.badUrl:
       return { text: 'Not set up\nopen the app settings on your phone', color: C.warn }
