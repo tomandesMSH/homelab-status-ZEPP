@@ -1,0 +1,44 @@
+# systemd unit for running homelab-status directly on the host (no Docker).
+# Install: see README.md ("Option B: systemd").
+[Unit]
+Description=homelab-status (read-only server status endpoint for the watch)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=homelab-status
+Group=homelab-status
+# Needed only for the container list. Membership in "docker" is root-equivalent:
+# remove this line (and set DOCKER_HOST=off) if you don't need containers, or point
+# DOCKER_HOST at a docker-socket-proxy instead.
+SupplementaryGroups=docker
+EnvironmentFile=/etc/homelab-status/env
+ExecStart=/usr/bin/python3 /opt/homelab-status/homelab_status.py
+Restart=on-failure
+RestartSec=5
+
+# Hardening: the service only reads /proc, /sys, statvfs() and the Docker socket.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target
