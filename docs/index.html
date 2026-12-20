@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homelab Status: your home server on your Zepp OS watch</title>
+<meta name="description" content="A Zepp OS mini-app that shows CPU, RAM, disks, temperature, uptime and Docker containers of your home server (Ubuntu / CasaOS) on your watch.">
+<style>
+  :root {
+    --bg: #f4f4f6;
+    --card: #ffffff;
+    --ink: #1c1c1e;
+    --muted: #6b6b70;
+    --line: #e2e2e6;
+    --accent: #0a84ff;
+    --accent-ink: #0060df;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161618;
+      --card: #1f1f22;
+      --ink: #f2f2f5;
+      --muted: #a1a1a8;
+      --line: #36363b;
+      --accent-ink: #64b0ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 56px 24px 72px; }
+  a { color: var(--accent-ink); }
+  code { font-family: var(--mono); font-size: 0.9em; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+  header h1 { font-size: 40px; line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); font-size: 18px; max-width: 600px; }
+  header .links { margin-top: 16px; display: flex; gap: 20px; font-size: 15px; }
+
+  h2 { font-size: 22px; margin: 64px 0 16px; }
+
+  /* Preview */
+  .preview { display: grid; grid-template-columns: 1fr 320px; gap: 32px; margin-top: 40px; align-items: start; }
+  .stage-wrap { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 16px 28px; }
+  .tabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 20px; }
+  .tabs button { font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+  .tabs button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .stage { display: flex; gap: 40px; justify-content: center; align-items: flex-end; flex-wrap: wrap; }
+  .device { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0; }
+  .device figcaption { font-size: 13px; color: var(--muted); text-align: center; }
+  .bezel { background: #2b2b2b; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  .bezel.square { border-radius: 54px; }
+  .bezel.round { border-radius: 50%; padding: 18px; }
+  .clip { overflow: hidden; }
+  .clip.square { border-radius: 46px; }
+  .clip.round { border-radius: 50%; }
+  .screen { position: relative; overflow-x: hidden; overflow-y: auto; background: #000; transform-origin: top left; scrollbar-width: none; }
+  .screen::-webkit-scrollbar { display: none; }
+  .content { position: relative; }
+  .w { position: absolute; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .w span { overflow: hidden; text-overflow: ellipsis; }
+  .w.right { justify-content: flex-end; }
+  .w.center { justify-content: center; text-align: center; }
+  .w.wrap { white-space: pre-line; line-height: 1.2; }
+  .r { position: absolute; }
+  .btn { position: absolute; display: flex; align-items: center; justify-content: center; color: #fff; cursor: pointer; user-select: none; border: 0; font-family: inherit; padding: 0; }
+  .btn:disabled { cursor: default; }
+
+  .controls { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .controls h3 { margin: 0 0 4px; font-size: 15px; }
+  .controls .hint { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+  .field { margin-bottom: 14px; }
+  .field label { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+  .field label span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  select { width: 100%; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .ctr-list { display: grid; gap: 6px; }
+  .ctr-list label { display: flex; justify-content: space-between; align-items: center; font-size: 14px; gap: 8px; }
+  .ctr-list select { width: 130px; padding: 3px 6px; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
+
+  /* Info sections */
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .flow { font-family: var(--mono); font-size: 13px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; overflow-x: auto; white-space: pre; margin-bottom: 20px; }
+  ol.steps { padding-left: 22px; margin: 0; }
+  ol.steps li { margin-bottom: 16px; }
+  ol.steps li p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+  pre { font-family: var(--mono); font-size: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 8px 0 0; }
+  .warn { border-left: 4px solid #ff9f0a; }
+  footer { margin-top: 72px; font-size: 13px; color: var(--muted); }
+
+  @media (max-width: 880px) {
+    .preview { grid-template-columns: 1fr; }
+    .cols { grid-template-columns: 1fr; }
+    header h1 { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Homelab Status</h1>
+    <p>Your home server on your wrist. A Zepp OS mini-app that shows CPU, RAM and disk bars, CPU temperature, uptime and your Docker containers, from a tiny token-protected endpoint on your Ubuntu / CasaOS box.</p>
+    <div class="links">
+      <a href="https://github.com/tomandesMSH/homelab-status-ZEPP">Source on GitHub</a>
+      <a href="#install">Install</a>
+      <a href="#security">Security</a>
+    </div>
+  </header>
+
+  <section class="preview" aria-label="Interactive preview">
+    <div class="stage-wrap">
+      <div class="tabs" role="group" aria-label="Screen">
+        <button type="button" id="tabOverview" aria-pressed="true">Overview</button>
+        <button type="button" id="tabContainers" aria-pressed="false">Containers</button>
+      </div>
+      <div class="stage" id="stage"></div>
+    </div>
+
+    <form class="controls" id="controls" onsubmit="return false">
+      <h3>Try it</h3>
+      <p class="hint">Change the numbers and watch the screens react. Scroll inside a watch to see the rest, just like on the device. Tap <em>Containers</em> on the watch to switch screens.</p>
+
+      <div class="field">
+        <label for="state">Status</label>
+        <select id="state">
+          <option value="ok">Updated</option>
+          <option value="offline">Server offline (cached data)</option>
+          <option value="auth">Wrong token</option>
+          <option value="locked">Too many wrong tokens</option>
+          <option value="phone">Phone not reachable</option>
+          <option value="setup">Not set up</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cpu">CPU <span id="cpuOut"></span></label>
+        <input type="range" id="cpu" min="0" max="100" value="12">
+      </div>
+      <div class="field">
+        <label for="ram">RAM <span id="ramOut"></span></label>
+        <input type="range" id="ram" min="0" max="100" value="41">
+      </div>
+      <div class="field">
+        <label for="data">/DATA disk <span id="dataOut"></span></label>
+        <input type="range" id="data" min="0" max="100" value="66">
+      </div>
+      <div class="field">
+        <label for="temp">CPU temperature <span id="tempOut"></span></label>
+        <input type="range" id="temp" min="30" max="100" value="47">
+      </div>
+      <div class="field">
+        <label for="up">Uptime <span id="upOut"></span></label>
+        <input type="range" id="up" min="0" max="2400" value="306">
+      </div>
+      <hr>
+      <div class="ctr-list" id="ctrList"></div>
+    </form>
+  </section>
+
+  <h2>How it works</h2>
+  <div class="flow"> watch  ◀──BLE──  phone (Zepp app)  ──HTTPS + bearer token──▶  tailscale serve  ──▶  127.0.0.1:8765
+                  Side Service                                                       homelab-status</div>
+  <div class="cols">
+    <div class="card">
+      <h3>Server</h3>
+      <p>One Python file, standard library only. Reads <code>/proc</code>, <code>/sys</code> and the Docker container list, read-only. Runs with Docker Compose or as a systemd service.</p>
+    </div>
+    <div class="card">
+      <h3>Phone</h3>
+      <p>The side service in the Zepp app calls <code>&lt;your URL&gt;/status</code> with the token, sorts failures into clear errors and sends about 350 bytes to the watch.</p>
+    </div>
+    <div class="card">
+      <h3>Watch</h3>
+      <p>Overview and container screens, a Refresh button and auto-refresh every 60 s while open. The last good data stays on screen, greyed out, when something is wrong.</p>
+    </div>
+  </div>
+
+  <h2 id="security">Security</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>No open port</h3>
+      <p>The endpoint listens on <code>127.0.0.1</code>. Reach it privately with <code>tailscale serve</code> (HTTPS inside your tailnet) or your own HTTPS reverse proxy.</p>
+    </div>
+    <div class="card">
+      <h3>Token</h3>
+      <p>Bearer token checked in constant time, 10 wrong tries lock an address out for 5 minutes. On the phone it is masked and never sent to the watch.</p>
+    </div>
+    <div class="card">
+      <h3>Least privilege</h3>
+      <p>In Docker, the app never touches the Docker socket: a socket proxy only allows listing containers. Read-only filesystem, no capabilities.</p>
+    </div>
+  </div>
+
+  <h2 id="install">Install</h2>
+  <ol class="steps">
+    <li>
+      <strong>Run the endpoint on your server</strong>
+      <pre>git clone https://github.com/tomandesMSH/homelab-status-ZEPP
+cd homelab-status-ZEPP/server
+cp .env.example .env
+sed -i "s/^STATUS_TOKEN=.*/STATUS_TOKEN=$(openssl rand -hex 32)/" .env
+nano .env        # STATUS_MOUNTS=/,/DATA  STATUS_CONTAINERS=...  STATUS_HOSTNAME=casaos
+docker compose up -d --build</pre>
+    </li>
+    <li>
+      <strong>Expose it privately with Tailscale</strong>
+      <pre>curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+sudo tailscale serve --bg 8765     # https://&lt;server&gt;.&lt;tailnet&gt;.ts.net</pre>
+      <p>Enable MagicDNS and HTTPS certificates in the Tailscale admin console. Install Tailscale on your phone too: the phone makes the request, not the watch. Use <code>serve</code>, never <code>funnel</code>.</p>
+    </li>
+    <li>
+      <strong>Build the watch app</strong> (Node.js 18 or newer)
+      <pre>npm i -g @zeppos/zeus-cli
+cd ../zepp
+npm install
+zeus login
+zeus preview</pre>
+      <p>Turn on developer mode first: Zepp app → Profile → Settings → About, tap the Zepp logo 7 times. Then scan the QR code in Developer Mode → Scan.</p>
+    </li>
+    <li>
+      <strong>Enter URL and token</strong>
+      <p>Zepp app → Profile → your watch → App Settings → Homelab Status. Paste the URL and the token, tap <em>Test connection</em>, then open the app on your watch.</p>
+    </li>
+  </ol>
+
+  <footer>
+    Not affiliated with Zepp, CasaOS or Tailscale.
+  </footer>
+</main>
+
+<script>
+// Mirrors the layout math in zepp/page/common.js, index.js and containers.js.
+const DEVICES = [
+  { name: 'Amazfit Bip 6 · 390×450', W: 390, H: 450, round: false, display: 260 },
+  { name: 'Round · 480×480', W: 480, H: 480, round: true, display: 270 },
+]
+
+const C = {
+  text: '#ffffff', dim: '#8e8e93', track: '#2c2c2e', card: '#1c1c1e', button: '#2c2c2e',
+  primary: '#0a84ff', stale: '#48484a', ok: '#30d158', warn: '#ffb340', bad: '#ff453a', off: '#8e8e93',
+}
+
+const CONTAINERS = [
+  { n: 'casaos-gateway', s: 'running', h: null },
+  { n: 'jellyfin', s: 'running', h: 'healthy' },
+  { n: 'nextcloud', s: 'running', h: null },
+  { n: 'immich_server', s: 'running', h: 'healthy' },
+  { n: 'homeassistant', s: 'running', h: null },
+  { n: 'qbittorrent', s: 'exited', h: null },
+]
+const STATES = {
+  running: { s: 'running', h: null },
+  healthy: { s: 'running', h: 'healthy' },
+  unhealthy: { s: 'running', h: 'unhealthy' },
+  starting: { s: 'running', h: 'starting' },
+  restarting: { s: 'restarting', h: null },
+  stopped: { s: 'exited', h: null },
+  paused: { s: 'paused', h: null },
+}
+
+// ---- shared/status.js ----
+const level = (p) => (p == null ? 'none' : p >= 90 ? 'bad' : p >= 75 ? 'warn' : 'ok')
+const tempLevel = (c) => (c == null ? 'none' : c >= 85 ? 'bad' : c >= 70 ? 'warn' : 'ok')
+function containerLevel(c) {
+  if (c.s === 'running') return c.h === 'unhealthy' ? 'bad' : c.h === 'starting' ? 'warn' : 'ok'
+  if (c.s === 'restarting') return 'warn'
+  if (c.s === 'paused' || c.s === 'created') return 'off'
+  return 'bad'
+}
+function containerLabel(c) {
+  if (c.s === 'running') return c.h === 'unhealthy' ? 'unhealthy' : c.h === 'starting' ? 'starting' : 'running'
+  if (c.s === 'exited') return 'stopped'
+  return c.s
+}
+function sortContainers(list) {
+  const rank = { bad: 0, warn: 1, ok: 2, off: 3 }
+  return list.slice().sort((a, b) => rank[containerLevel(a)] - rank[containerLevel(b)] || a.n.localeCompare(b.n))
+}
+function formatUptime(sec) {
+  const m = Math.floor(sec / 60), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60)
+  if (d > 0) return d + 'd ' + h + 'h'
+  if (h > 0) return h + 'h ' + (m % 60) + 'm'
+  return m + 'm'
+}
+const pad = (n) => (n < 10 ? '0' + n : '' + n)
+const clock = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes())
+
+function statusLine(state) {
+  const now = new Date()
+  const earlier = clock(new Date(now - 7 * 60e3))
+  switch (state) {
+    case 'ok': return { text: 'Updated ' + clock(now), color: C.dim }
+    case 'refreshing': return { text: 'Refreshing…', color: C.dim }
+    case 'offline': return { text: 'Server offline\nshowing data from ' + earlier, color: C.bad }
+    case 'auth': return { text: 'Wrong token\nfix it in the phone settings', color: C.bad }
+    case 'locked': return { text: 'Locked: too many wrong tokens\ntry again in 5 min', color: C.bad }
+    case 'phone': return { text: 'Phone not reachable\nshowing data from ' + earlier, color: C.warn }
+    case 'setup': return { text: 'Not set up\nopen the app settings on your phone', color: C.warn }
+  }
+}
+
+// ---- rendering helpers ----
+function el(parent, cls, box, style = {}, text) {
+  const e = document.createElement('div')
+  e.className = cls
+  Object.assign(e.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px' }, style)
+  if (text != null) {
+    const s = document.createElement('span')
+    s.textContent = text
+    e.appendChild(s)
+  }
+  parent.appendChild(e)
+  return e
+}
+function button(parent, box, text, primary, size, onClick, enabled = true) {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = 'btn'
+  b.textContent = text
+  b.disabled = !enabled
+  Object.assign(b.style, {
+    left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px',
+    borderRadius: box.h / 2 + 'px', fontSize: size + 'px',
+    background: enabled ? (primary ? C.primary : C.button) : C.card, color: enabled ? C.text : C.dim,
+  })
+  if (onClick) b.addEventListener('click', onClick)
+  parent.appendChild(b)
+  return b
+}
+
+function metrics(dev) {
+  const { W, H, round } = dev
+  const S = (Math.min(W, H) / 480) * (round ? 0.92 : 1)
+  const px = (n) => Math.max(1, Math.round(n * S))
+  const X = Math.round(round ? W * 0.13 : W * 0.06)
+  return { W, H, round, px, X, CW: W - 2 * X, TOP: round ? Math.round(H * 0.1) : px(14), BOTTOM_PAD: round ? Math.round(H * 0.16) : px(24) }
+}
+
+// ---- page/index.js ----
+function overview(root, m, d, st, busy) {
+  const { px, X, CW, W, TOP, BOTTOM_PAD } = m
+  const stale = st.stale
+  const data = st.hasData ? d : null
+  let y = TOP
+  el(root, 'w center', { x: X, y, w: CW, h: px(46) }, { fontSize: px(34) + 'px' }, data ? 'casaos' : 'Homelab')
+  y += px(46)
+  const sl = busy ? statusLine('refreshing') : st.line
+  el(root, 'w center wrap', { x: X, y, w: CW, h: px(58) }, { fontSize: px(21) + 'px', color: sl.color }, sl.text)
+  y += px(58) + px(8)
+
+  const gap = px(12), tileW = Math.floor((CW - gap) / 2), tileH = px(92)
+  const tile = (x, value, color, caption) => {
+    el(root, 'r', { x, y, w: tileW, h: tileH }, { background: C.card, borderRadius: px(18) + 'px' })
+    el(root, 'w center', { x, y: y + px(8), w: tileW, h: px(48) }, { fontSize: px(34) + 'px', color }, value)
+    el(root, 'w center', { x, y: y + px(54), w: tileW, h: px(30) }, { fontSize: px(20) + 'px', color: C.dim }, caption)
+  }
+  tile(X, data ? Math.round(d.temp) + '°C' : '–', !data || stale ? C.dim : C[tempLevel(d.temp)], 'CPU temp')
+  tile(X + tileW + gap, data ? formatUptime(d.up) : '–', stale ? C.dim : C.text, 'uptime')
+  y += tileH + px(18)
+
+  const rows = data
+    ? [
+        { label: 'CPU · load ' + (d.cpu / 25).toFixed(2), p: d.cpu },
+        { label: 'RAM · ' + (7.7 * d.ram / 100).toFixed(1) + '/7.7 GB', p: d.ram },
+        { label: '/ · 52.3/233 GB', p: 22 },
+        { label: '/DATA · ' + (1.8 * d.data / 100).toFixed(1) + '/1.8 TB', p: d.data },
+      ]
+    : [{ label: 'CPU', p: null }, { label: 'RAM', p: null }, { label: 'Disk', p: null }]
+  const BAR_H = px(12)
+  for (const r of rows) {
+    el(root, 'w', { x: X, y, w: CW - px(96), h: px(34) }, { fontSize: px(23) + 'px', color: C.dim }, r.label)
+    el(root, 'w right', { x: X + CW - px(90), y, w: px(90), h: px(34) }, { fontSize: px(26) + 'px', color: stale ? C.dim : C.text }, r.p == null ? '–' : r.p + '%')
+    const barY = y + px(40)
+    el(root, 'r', { x: X, y: barY, w: CW, h: BAR_H }, { background: C.track, borderRadius: BAR_H / 2 + 'px' })
+    const w = r.p == null ? 0 : Math.max(r.p > 0 ? BAR_H : 0, Math.round((CW * r.p) / 100))
+    el(root, 'r', { x: X, y: barY, w, h: BAR_H }, { background: stale ? C.stale : C[level(r.p)], borderRadius: BAR_H / 2 + 'px' })
+    y += px(70)
+  }
+  y += px(6)
+  const bw = Math.floor((CW - gap) / 2), bh = px(64)
+  button(root, { x: X, y, w: bw, h: bh }, 'Refresh', true, px(26), refresh, !busy)
+  const running = d.ctr.filter((c) => c.s === 'running').length
+  button(root, { x: X + bw + gap, y, w: bw, h: bh }, data ? 'Containers ' + running + '/' + d.ctr.length : 'Containers', false, px(22), () => setTab('containers'))
+  return y + bh + BOTTOM_PAD
+}
+
+// ---- page/containers.js ----
+function containers(root, m, d, st, busy) {
+  const { px, X, CW, W, TOP, BOTTOM_PAD } = m
+  const stale = st.stale
+  const data = st.hasData ? d : null
+  const ROW_H = px(62)
+  let y = TOP
+  el(root, 'w center', { x: X, y, w: CW, h: px(46) }, { fontSize: px(32) + 'px' }, 'Containers')
+  y += px(46)
+  const running = d.ctr.filter((c) => c.s === 'running').length
+  el(root, 'w center', { x: X, y, w: CW, h: px(34) }, { fontSize: px(24) + 'px', color: C.dim }, data ? running + ' of ' + d.ctr.length + ' running' : '')
+  y += px(34)
+  const sl = busy ? statusLine('refreshing') : st.line
+  el(root, 'w center wrap', { x: X, y, w: CW, h: px(56) }, { fontSize: px(21) + 'px', color: sl.color }, sl.text)
+  y += px(56) + px(6)
+
+  if (data) {
+    const dot = px(16)
+    sortContainers(d.ctr).forEach((c, i) => {
+      const lvl = containerLevel(c)
+      if (i > 0) el(root, 'r', { x: X, y, w: CW, h: 1 }, { background: C.track })
+      el(root, 'r', { x: X + px(4), y: y + Math.round(ROW_H / 2 - dot / 2), w: dot, h: dot }, { background: stale ? C.stale : C[lvl], borderRadius: '50%' })
+      const nameX = X + dot + px(16), stateW = px(118)
+      el(root, 'w', { x: nameX, y, w: CW - (nameX - X) - stateW, h: ROW_H }, { fontSize: px(25) + 'px', color: stale ? C.dim : C.text }, c.n)
+      el(root, 'w right', { x: X + CW - stateW, y, w: stateW, h: ROW_H }, { fontSize: px(21) + 'px', color: stale || lvl === 'ok' ? C.dim : C[lvl] }, containerLabel(c))
+      y += ROW_H
+    })
+  }
+  y += px(14)
+  const bw = Math.round(CW * 0.7), bh = px(64)
+  button(root, { x: Math.round((W - bw) / 2), y, w: bw, h: bh }, 'Refresh', true, px(26), refresh, !busy)
+  return y + bh + BOTTOM_PAD
+}
+
+// ---- page state ----
+const $ = (id) => document.getElementById(id)
+let tab = 'overview'
+let busy = false
+const screens = []
+
+function buildCtrControls() {
+  CONTAINERS.forEach((c, i) => {
+    const label = document.createElement('label')
+    label.textContent = c.n
+    const sel = document.createElement('select')
+    sel.id = 'ctr' + i
+    for (const k of Object.keys(STATES)) {
+      const o = document.createElement('option')
+      o.value = k
+      o.textContent = k
+      if (STATES[k].s === c.s && STATES[k].h === c.h) o.selected = true
+      sel.appendChild(o)
+    }
+    label.appendChild(sel)
+    $('ctrList').appendChild(label)
+  })
+}
+
+function readData() {
+  $('cpuOut').textContent = $('cpu').value + '%'
+  $('ramOut').textContent = $('ram').value + '%'
+  $('dataOut').textContent = $('data').value + '%'
+  $('tempOut').textContent = $('temp').value + ' °C'
+  $('upOut').textContent = formatUptime($('up').value * 3600)
+  return {
+    cpu: +$('cpu').value, ram: +$('ram').value, data: +$('data').value, temp: +$('temp').value,
+    up: +$('up').value * 3600,
+    ctr: CONTAINERS.map((c, i) => ({ n: c.n, ...STATES[$('ctr' + i).value] })),
+  }
+}
+
+function readState() {
+  const s = $('state').value
+  // Errors that keep cached data on screen (greyed out) vs. ones with nothing to show.
+  const hasData = s === 'ok' || s === 'offline' || s === 'phone'
+  return { hasData, stale: s === 'offline' || s === 'phone', line: statusLine(s) }
+}
+
+function render() {
+  const d = readData(), st = readState()
+  for (const sc of screens) {
+    const top = sc.screen.scrollTop
+    sc.content.textContent = ''
+    const h = (tab === 'overview' ? overview : containers)(sc.content, sc.m, d, st, busy)
+    sc.content.style.height = Math.max(h, sc.m.H) + 'px'
+    sc.screen.scrollTop = top
+  }
+}
+
+function refresh() {
+  busy = true
+  render()
+  setTimeout(() => { busy = false; render() }, 800)
+}
+
+function setTab(next) {
+  tab = next
+  $('tabOverview').setAttribute('aria-pressed', String(tab === 'overview'))
+  $('tabContainers').setAttribute('aria-pressed', String(tab === 'containers'))
+  screens.forEach((sc) => (sc.screen.scrollTop = 0))
+  render()
+}
+
+for (const dev of DEVICES) {
+  const m = metrics(dev)
+  const fig = document.createElement('figure')
+  fig.className = 'device'
+  const bezel = document.createElement('div')
+  bezel.className = 'bezel ' + (dev.round ? 'round' : 'square')
+  const scale = dev.display / dev.W
+  const clip = document.createElement('div')
+  clip.className = 'clip ' + (dev.round ? 'round' : 'square')
+  Object.assign(clip.style, { width: dev.W * scale + 'px', height: dev.H * scale + 'px' })
+  const screen = document.createElement('div')
+  screen.className = 'screen'
+  Object.assign(screen.style, { width: dev.W + 'px', height: dev.H + 'px', transform: `scale(${scale})` })
+  const content = document.createElement('div')
+  content.className = 'content'
+  screen.appendChild(content)
+  clip.appendChild(screen)
+  bezel.appendChild(clip)
+  const cap = document.createElement('figcaption')
+  cap.textContent = dev.name
+  fig.append(bezel, cap)
+  $('stage').appendChild(fig)
+  screens.push({ m, screen, content })
+}
+
+buildCtrControls()
+$('tabOverview').addEventListener('click', () => setTab('overview'))
+$('tabContainers').addEventListener('click', () => setTab('containers'))
+$('controls').addEventListener('input', render)
+$('controls').addEventListener('change', render)
+render()
+</script>
+</body>
+</html>
