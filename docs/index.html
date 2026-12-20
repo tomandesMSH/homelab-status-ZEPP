@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Homelab Status: your home server on your Zepp OS watch</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <meta name="description" content="A Zepp OS mini-app that shows CPU, RAM, disks, temperature, uptime and Docker containers of your home server (Ubuntu / CasaOS) on your watch.">
 <style>
   :root {
@@ -38,6 +40,7 @@
   code { font-family: var(--mono); font-size: 0.9em; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
 
   header h1 { font-size: 40px; line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.01em; }
+  header h1 img { width: 1.1em; height: 1.1em; vertical-align: -0.2em; margin-right: 0.2em; }
   header p { margin: 0; color: var(--muted); font-size: 18px; max-width: 600px; }
   header .links { margin-top: 16px; display: flex; gap: 20px; font-size: 15px; }
 
@@ -106,7 +109,7 @@
 <body>
 <main>
   <header>
-    <h1>Homelab Status</h1>
+    <h1><img src="icon.png" alt="">Homelab Status</h1>
     <p>Your home server on your wrist. A Zepp OS mini-app that shows CPU, RAM and disk bars, CPU temperature, uptime and your Docker containers, from a tiny token-protected endpoint on your Ubuntu / CasaOS box.</p>
     <div class="links">
       <a href="https://github.com/tomandesMSH/homelab-status-ZEPP">Source on GitHub</a>
