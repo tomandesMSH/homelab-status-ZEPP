@@ -108,7 +108,7 @@ Page(
       this.rowCount = rows.length
       let y = this.sectionY
       this.bars = rows.map(() => {
-        const label = this.section.add(text({ x: X, y, w: CW - px(70), h: px(34), text_size: px(23), color: C.dim, text: '' }))
+        const label = this.section.add(text({ x: X, y, w: CW - px(96), h: px(34), text_size: px(23), color: C.dim, text: '' }))
         const value = this.section.add(
           text({ x: X + CW - px(90), y, w: px(90), h: px(34), text_size: px(26), align_h: align.RIGHT, text: '–' }),
         )
@@ -143,16 +143,13 @@ Page(
       if (rows.length !== this.rowCount) this.buildSection(rows)
 
       this.host.setProperty(prop.TEXT, data ? data.host : 'Homelab')
-      this.temp.setProperty(prop.MORE, {
-        text: data ? formatTemp(data.temp) : '–',
-        color: stale || !data || data.temp == null ? C.dim : tempColor(data.temp),
-      })
-      this.uptime.setProperty(prop.MORE, { text: data ? formatUptime(data.up) : '–', color: stale ? C.dim : C.text })
+      setText(this.temp, data ? formatTemp(data.temp) : '–', stale || !data || data.temp == null ? C.dim : C[tempLevel(data.temp)])
+      setText(this.uptime, data ? formatUptime(data.up) : '–', stale ? C.dim : C.text)
 
       rows.forEach((r, i) => {
         const b = this.bars[i]
         b.label.setProperty(prop.TEXT, r.label)
-        b.value.setProperty(prop.MORE, { text: r.p == null ? '–' : r.p + '%', color: stale ? C.dim : C.text })
+        setText(b.value, r.p == null ? '–' : r.p + '%', stale ? C.dim : C.text)
         const w = r.p == null ? 0 : Math.max(r.p > 0 ? BAR_H : 0, Math.round((CW * r.p) / 100))
         b.fill.setProperty(prop.MORE, {
           x: X, y: b.barY, w, h: BAR_H, radius: Math.round(BAR_H / 2),
@@ -197,6 +194,7 @@ Page(
   }),
 )
 
-function tempColor(c) {
-  return C[tempLevel(c)]
+function setText(w, value, color) {
+  w.setProperty(prop.TEXT, value)
+  w.setProperty(prop.COLOR, color)
 }
