@@ -219,7 +219,7 @@ export function containerLabel(c) {
   return c.s
 }
 
-/** Running containers first, then problems, then the rest by name. */
+/** Problems first (down, then degraded), then running, then paused/created; by name within each. */
 export function sortContainers(list) {
   const rank = { bad: 0, warn: 1, ok: 2, off: 3 }
   return list.slice().sort((a, b) => rank[containerLevel(a)] - rank[containerLevel(b)] || a.n.localeCompare(b.n))
