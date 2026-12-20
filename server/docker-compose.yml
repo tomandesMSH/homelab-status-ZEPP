@@ -1,0 +1,49 @@
+# homelab-status + a Docker socket proxy that only allows *reading the container list*.
+#
+#   cp .env.example .env    # then put your token in .env
+#   docker compose up -d --build
+#
+# The status port is published on 127.0.0.1 only. Expose it with Tailscale
+# (`tailscale serve`) or your reverse proxy - see README.md. Never open it to the internet.
+
+services:
+  homelab-status:
+    build: .
+    container_name: homelab-status
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      STATUS_HOST_ROOT: /hostfs
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      # Read-only view of the host's filesystem, used only for disk usage (statvfs).
+      - /:/hostfs:ro,rslave
+    # /proc/stat, /proc/meminfo, /proc/uptime and /sys/class/thermal are host-wide
+    # even inside a container, so no extra privileges are needed.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    depends_on: [docker-socket-proxy]
+    networks: [status]
+
+  # Only GET /containers/... is allowed through; everything else (exec, start, stop,
+  # images, volumes, POST of any kind) is refused by the proxy.
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: homelab-status-docker-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs: [/run]
+    networks: [status]
+
+networks:
+  status:
+    internal: false
