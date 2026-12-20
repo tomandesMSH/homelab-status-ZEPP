@@ -114,6 +114,65 @@ curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8765/status | python3
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/status         # 401
 ```
 
+## Exposing it safely
+
+The watch doesn't make the request. **The Zepp app on your phone does**, via the mini-app's Side Service. So the phone has to reach the server, from home and from mobile data. Do **not** forward port 8765 on your router.
+
+### Recommended: Tailscale with `tailscale serve` (private HTTPS)
+
+This makes the endpoint reachable only from devices signed in to your tailnet, over WireGuard, with a real HTTPS certificate. No ports are opened.
+
+1. Install Tailscale on the server and sign in:
+   ```sh
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up
+   ```
+2. In the Tailscale admin console, under **DNS**, enable **MagicDNS** and **HTTPS Certificates**.
+3. Proxy HTTPS on the tailnet to the loopback port:
+   ```sh
+   sudo tailscale serve --bg 8765
+   tailscale serve status       # shows https://<server>.<tailnet>.ts.net/
+   ```
+   This setting persists across reboots. To undo it, run `sudo tailscale serve --https=443 off`.
+4. Install the **Tailscale app on your phone**, sign in with the same account, and keep it connected. On Android, turn on *Always-on VPN* for Tailscale. On iOS, turn on *VPN On Demand*.
+5. In the watch app's phone settings, enter `https://<server>.<tailnet>.ts.net` and the token.
+
+> ⚠️ Use `tailscale serve`, **not** `tailscale funnel`. Funnel publishes the service to the whole internet.
+
+Optional hardening: add a [Tailscale ACL](https://tailscale.com/kb/1018/acls) so only your phone can reach the server on port 443.
+
+### Alternative: HTTPS reverse proxy
+
+If you already run Caddy, Nginx Proxy Manager or Traefik, point a host name at `127.0.0.1:8765` and let the proxy handle TLS.
+
+Caddy (`Caddyfile`), for a LAN-only name with Caddy's internal CA:
+```caddyfile
+status.home.arpa {
+    tls internal
+    reverse_proxy 127.0.0.1:8765
+}
+```
+
+With a public domain and Let's Encrypt, **restrict who may connect**. The token is a second line of defence, not the only one:
+```caddyfile
+status.example.com {
+    @outside not remote_ip 192.168.0.0/16 100.64.0.0/10
+    respond @outside 403
+    reverse_proxy 127.0.0.1:8765
+}
+```
+
+Notes:
+
+- Phones reject self-signed / internal-CA certificates unless you install that CA on the phone. Tailscale's certificates are publicly trusted, which is one more reason to prefer it.
+- The app refuses plain `http://` URLs except for LAN and Tailscale addresses (`192.168.x.x`, `10.x`, `172.16–31.x`, `100.64–127.x`, `*.local`, `*.home.arpa`, `*.ts.net`). Even there, HTTPS is better: iOS may block plain-http requests from the Zepp app altogether.
+- If the proxy itself also asks for a password (basic auth / SSO), the watch app can't pass it. Exempt the `/status` path, which already requires the bearer token.
+- Behind a reverse proxy on the same machine, rate limiting uses the `X-Forwarded-For` address that the proxy adds.
+
+### Rotating the token
+
+Put a new value in `.env` (or `/etc/homelab-status/env`), then run `docker compose up -d` (or `sudo systemctl restart homelab-status`). Paste the new token in the phone settings. The watch shows **Wrong token** until you do.
+
 ## Tests
 
 ```sh
