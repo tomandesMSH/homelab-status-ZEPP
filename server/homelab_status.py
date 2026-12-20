@@ -390,8 +390,10 @@ def token_ok(header, token):
 def make_handler(cfg, collector, limiter):
     class Handler(BaseHTTPRequestHandler):
         server_version = "homelab-status/" + VERSION
-        sys_version = ""
         protocol_version = "HTTP/1.1"
+
+        def version_string(self):
+            return self.server_version
 
         def log_message(self, fmt, *args):  # quiet; never log headers (token)
             if os.environ.get("STATUS_ACCESS_LOG") == "1":
